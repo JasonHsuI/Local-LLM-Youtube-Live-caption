@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>本地直播雙語字幕</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header><h1>本地直播雙語字幕</h1><span class="tag">日文／英文 → 繁體中文 · 本機處理</span></header>
+  <main>
+    <section class="card">
+      <h2>辨識狀態</h2>
+      <p id="status" role="status">正在連線…</p>
+      <p class="hint">只辨識啟動時選定的 YouTube 分頁；切換分頁不會改變來源。</p>
+      <div class="actions">
+        <button id="stop">停止辨識</button>
+        <button id="retry">重新啟動</button>
+        <button id="clear-captions" class="secondary" disabled>清除畫面字幕</button>
+      </div>
+      <p class="hint">辨識完全停止後可清除影片上的字幕；不會刪除下方字幕紀錄。</p>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+    <form id="settings">
+      <section class="card">
+        <h2>字幕與翻譯</h2>
+        <label>辨識語言
+          <select id="source-language">
+            <option value="ja">日文</option>
+            <option value="en">英文</option>
+            <option value="auto">自動（日文／英文）</option>
+          </select>
+        </label>
+        <p class="hint">語言在下次啟動生效。自動模式逐段判斷日文或英文；短句及同一句混用兩種語言可能判斷錯誤。字幕顯示原文＋繁中。</p>
+        <label><input id="filter-thank-you" type="checkbox" checked>過濾容易幻聽的詞句（單獨字幕）</label>
+        <p class="hint">目前過濾「ご視聴ありがとうございました」與「次回予告」。預設開啟，下次啟動生效。整段只有其中一個詞句（含空白或標點）時不顯示、不送翻譯；真實說出的同一詞句也會隱藏。包含其他內容的句子仍保留，可取消勾選。</p>
+        <label>字幕模式
+          <select id="subtitle-mode">
+            <option value="stable">穩定：人聲停頓後顯示</option>
+            <option value="preview">暫時雙語：提前顯示，完成後整段替換</option>
+          </select>
+        </label>
+        <p class="hint">兩種模式都使用人聲 VAD。暫時模式增加運算量，日文與繁中可能反覆修正；紀錄只保存最終版。更換模式在下次開始辨識生效。</p>
+        <p id="active-mode" class="hint"></p>
+        <label>Ollama 模型
+          <select id="model-choice">
+            <option value="qwen2.5:14b">Qwen 2.5 · 14B</option>
+            <option value="translategemma:12b">TranslateGemma · 12B（建議先試）</option>
+            <option value="translategemma:27b">TranslateGemma · 27B</option>
+            <option value="">其他模型（手動輸入）</option>
+          </select>
+        </label>
+        <label>模型名稱（可手動修改）<input id="model" maxlength="100" required placeholder="qwen2.5:14b"></label>
+        <p class="hint">模型必須已在 Ollama 安裝；更換模型在下次啟動生效。TranslateGemma 自動使用專用翻譯格式；建議先試 12b，27b 較耗資源。</p>
+        <label>字體大小 <output id="font-value">24</output><input id="font" type="range" min="14" max="48" value="24"></label>
+        <label>背景不透明度 <output id="opacity-value">70%</output><input id="opacity" type="range" min="0" max="100" value="70"></label>
+        <label>字幕位置<select id="position"><option value="bottom">下方</option><option value="middle">中央</option><option value="top">上方</option></select></label>
+        <div class="checks">
+          <label><input id="original" type="checkbox" checked>顯示原文</label>
+          <label><input id="translation" type="checkbox" checked>顯示繁中翻譯</label>
+        </div>
+      </section>
+      <section class="card">
+        <h2>全域詞彙表</h2>
+        <p class="hint">所有直播共用，最多 100 筆。套用至之後的辨識片段；翻譯用詞由模型遵循，不會粗暴替換整句。</p>
+        <div id="glossary"></div>
+        <button id="add" type="button" class="secondary">＋ 新增詞彙</button>
+      </section>
+      <button type="submit" class="primary">儲存並套用設定</button><span id="saved" role="status"></span>
+    </form>
+    <section class="card">
+      <div class="heading"><h2>本次字幕紀錄</h2><button id="clear" class="secondary">清除</button></div>
+      <p class="hint">只存在記憶體，關閉此控制視窗即清除；不寫入磁碟。最多保留最近 2,000 句。</p>
+      <p class="hint">只在紀錄區已接近底部時追蹤最新字幕；往上閱讀舊紀錄時不自動跳回。更新不會將設定頁拉到紀錄區。</p>
+      <p id="history-warning" class="error" hidden></p>
+      <ol id="history"></ol>
+    </section>
+  </main>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

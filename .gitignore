@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+companion/models/
+companion/native-host.json
+companion/native-host.cmd
+node_modules/
+test-results/
+playwright-report/
+.vscode/
+.private-local/

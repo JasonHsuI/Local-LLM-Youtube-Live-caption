@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "本地直播雙語字幕",
+  "version": "0.1.0",
+  "description": "只擷取指定 YouTube 分頁，以本地 Whisper 與 Ollama 顯示日文或英文原文／繁中字幕。",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy2xF2XQKkuNYOyl4l8+b4A3qV1rx9u4AspmVyrCU0Kd1J693jo/p32c2yRs+1z9wykbKVp/PZ+ENS1g/jWqiO4EPFWmAvxx/HibJO/bmKrWD553uPEibjmVILaZ69iFvk14xwWb9PweX513i2anmoJZoEPDEO8+8kQNLxwX9GXKDzlDqFSZNMLcY2UMzSfw4RB9DLEYNn7xKAXG6/jaidsGxMz5EwQETcBCX0PPgSqr8e+FCuuT15Eq3EEq5yfIZAqwV/6icJDe5w/ynCV1om4mN4WApu1Ket6GiIARaDRqnWtSbt7E5vyJweUGgyNhYzjcWcyoOPhsP+odOQBCV/QIDAQAB",
+  "permissions": ["activeTab", "tabCapture", "offscreen", "nativeMessaging", "storage"],
+  "host_permissions": ["https://www.youtube.com/*"],
+  "background": {"service_worker": "background.js", "type": "module"},
+  "action": {"default_title": "開始本地雙語字幕／開啟控制視窗"},
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {"default": "Ctrl+Shift+Y"},
+      "description": "在目前 YouTube 分頁開始字幕或開啟控制視窗"
+    }
+  },
+  "content_scripts": [
+    {"matches": ["https://www.youtube.com/*"], "js": ["content.js"], "run_at": "document_idle"}
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
+}
