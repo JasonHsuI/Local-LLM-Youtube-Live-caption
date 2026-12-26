@@ -135,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Setup.ps1
    沒有 `winget` 時提供官方下載連結，安裝後重新執行腳本。
    Ollama 已安裝但未啟動時，請使用者從開始功能表啟動，不擅自啟停背景服務。
 3. 提供翻譯模型選單，可輸入 `1,2` 等多個選項：
-   - `1`：Qwen `qwen2.5:14b`，下載約 9 GB。
+   - `1`：TranslateGemma `translategemma:4b`，下載約 3.3 GB，較小的模型。
    - `2`：TranslateGemma `translategemma:12b`，下載約 8 GB，建議先試。
    - `3`：TranslateGemma `translategemma:27b`，下載約 17 GB，較耗顯示記憶體。
 4. 經確認後建立／修復專案自己的 `.venv`、安裝 Whisper／CUDA／OpenCC 等依賴，
@@ -165,7 +165,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Setup.ps1 -CheckOnly
 ```powershell
 .\scripts\Setup.ps1 `
   -Python 'C:\Users\YOUR_USER\AppData\Local\Programs\Python\Python312\python.exe' `
-  -Models 'qwen2.5:14b','translategemma:12b'
+  -Models 'translategemma:4b','translategemma:12b'
 
 .\scripts\Setup.ps1 -CheckOnly -Models 'translategemma:12b'
 ```

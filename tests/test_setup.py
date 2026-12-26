@@ -38,7 +38,7 @@ def test_model_menu_accepts_multiple_choices_and_rejects_invalid_input():
         "if (-not $rejected) { throw 'Invalid choice accepted' }; "
         "$models | ConvertTo-Json -Compress"
     )
-    assert json.loads(result) == ["qwen2.5:14b", "translategemma:12b", "translategemma:27b"]
+    assert json.loads(result) == ["translategemma:4b", "translategemma:12b", "translategemma:27b"]
 
 
 def test_declined_installation_never_invokes_package_manager():
@@ -107,8 +107,8 @@ def test_failed_python_probe_returns_exit_code_and_diagnostics_instead_of_aborti
 
 @pytest.mark.parametrize("requested,passes", [
     ("@()", True),
-    ("@('qwen2.5:14b')", True),
-    ("@('qwen2.5:14b','translategemma:12b')", False),
+    ("@('translategemma:4b')", True),
+    ("@('translategemma:4b','translategemma:12b')", False),
 ])
 def test_check_only_never_installs_and_requires_all_explicitly_selected_models(requested, passes):
     run_setup_code(
@@ -117,7 +117,7 @@ def test_check_only_never_installs_and_requires_all_explicitly_selected_models(r
         "function Find-Chrome { return 'chrome.exe' }; "
         "function Find-Python312 { return 'python.exe' }; "
         "function Get-OllamaTags { return [pscustomobject]@{models = @("
-        "[pscustomobject]@{name = 'qwen2.5:14b'})} }; "
+        "[pscustomobject]@{name = 'translategemma:4b'})} }; "
         "function Test-Whisper { return $true }; "
         "function Assert-LocalModel { }; "
         "function Install-Package { throw 'INSTALLATION MUST NOT RUN' }; "

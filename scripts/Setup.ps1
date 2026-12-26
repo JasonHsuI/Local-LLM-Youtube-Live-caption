@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Python = "",
-    [ValidateSet("qwen2.5:14b", "translategemma:12b", "translategemma:27b")]
+    [ValidateSet("translategemma:4b", "translategemma:12b", "translategemma:27b")]
     [string[]]$Models = @(),
     [switch]$CheckOnly
 )
@@ -123,7 +123,7 @@ function Assert-LocalModel([string]$Model) {
 }
 
 function Select-Models([string]$Selection) {
-    $Available = @{"1" = "qwen2.5:14b"; "2" = "translategemma:12b"; "3" = "translategemma:27b"}
+    $Available = @{"1" = "translategemma:4b"; "2" = "translategemma:12b"; "3" = "translategemma:27b"}
     $Result = @()
     foreach ($Choice in ($Selection -split ",")) {
         $Choice = $Choice.Trim()
@@ -170,7 +170,7 @@ function Invoke-Setup {
         Write-Host "Whisper/VAD: $WhisperReady ; native host registration: $NativeReady"
         $MissingModels = @()
         $Choices = if ($Models.Count) { $Models } else {
-            @("qwen2.5:14b", "translategemma:12b", "translategemma:27b")
+            @("translategemma:4b", "translategemma:12b", "translategemma:27b")
         }
         foreach ($Model in $Choices) {
             if ($Tags -and @($Tags.models.name) -contains $Model) {
@@ -213,7 +213,7 @@ function Invoke-Setup {
     $Chosen = $Models
     if (-not $Chosen.Count) {
         Write-Host "Choose translation models (downloads are several GB each):"
-        Write-Host "1 = Qwen 2.5 14B (qwen2.5:14b, about 9 GB)"
+        Write-Host "1 = TranslateGemma 4B (translategemma:4b, about 3.3 GB; smaller model)"
         Write-Host "2 = TranslateGemma 12B (translategemma:12b, about 8 GB; recommended first)"
         Write-Host "3 = TranslateGemma 27B (translategemma:27b, about 17 GB; high VRAM / slower)"
         Write-Host "Whisper also needs GPU memory. These download sizes are not minimum VRAM requirements."
