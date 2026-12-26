@@ -16,9 +16,9 @@
       <div class="actions">
         <button id="stop">停止辨識</button>
         <button id="retry">重新啟動</button>
-        <button id="clear-captions" class="secondary" disabled>清除畫面字幕</button>
+        <button id="clear-captions" class="secondary">清除畫面字幕</button>
       </div>
-      <p class="hint">辨識完全停止後可清除影片上的字幕；不會刪除下方字幕紀錄。</p>
+      <p class="hint">隨時可清除影片上的字幕與提示，不停止辨識、不刪除紀錄；下一份新字幕或重新啟動時恢復顯示。</p>
       <p id="error" class="error" role="alert" hidden></p>
     </section>
     <form id="settings">
@@ -50,8 +50,10 @@
             <option value="">其他模型（手動輸入）</option>
           </select>
         </label>
+        <button id="load-models" type="button" class="secondary">讀取 Ollama 模型</button>
+        <p id="models-status" class="hint" role="status">尚未讀取；目前選單是預設建議模型。</p>
         <label>模型名稱（可手動修改）<input id="model" maxlength="100" required placeholder="qwen2.5:14b"></label>
-        <p class="hint">模型必須已在 Ollama 安裝；更換模型在下次啟動生效。TranslateGemma 自動使用專用翻譯格式；建議先試 12b，27b 較耗資源。</p>
+        <p class="hint">按按鈕讀取本機 Ollama 已安裝清單，不會下載模型或自動更換設定。清單中的模型不一定適合翻譯；雲端模型仍禁止使用。更換模型在儲存並重新啟動後生效。TranslateGemma 自動使用專用翻譯格式。</p>
         <label>字體大小 <output id="font-value">24</output><input id="font" type="range" min="14" max="48" value="24"></label>
         <label>背景不透明度 <output id="opacity-value">70%</output><input id="opacity" type="range" min="0" max="100" value="70"></label>
         <label>字幕位置<select id="position"><option value="bottom">下方</option><option value="middle">中央</option><option value="top">上方</option></select></label>

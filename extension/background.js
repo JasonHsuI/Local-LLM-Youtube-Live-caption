@@ -134,7 +134,9 @@ async function nativeEvent(event) {
       sequence: event.sequence, revision: event.revision, final: event.final,
       sourceLanguage: event.sourceLanguage,
     };
-    state.current = updateCaption(state.current, caption);
+    const updated = updateCaption(state.current, caption);
+    if (updated !== state.current) state.overlayCleared = false;
+    state.current = updated;
     if (caption.final) {
       if (controls.size) history.add(caption);
       panelEvent({type: "caption", caption, dropped: history.dropped});
@@ -270,6 +272,19 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   const isPanel = sender.url === chrome.runtime.getURL("panel.html");
   const isOffscreen = sender.url === chrome.runtime.getURL("offscreen.html");
   const isCapturedTab = sender.tab?.id === state.tabId;
+  if (message.type === "listModels" && isPanel) {
+    chrome.runtime.sendNativeMessage(HOST_NAME, {type: "listModels"}).then((result) => {
+      if (result?.type !== "models" || !Array.isArray(result.models)
+        || result.models.some((name) => typeof name !== "string" || !name.trim())) {
+        throw new Error(result?.message || "本地服務回傳的模型清單無效。");
+      }
+      respond({ok: true, models: result.models});
+    }).catch((error) => {
+      console.error("Cannot read Ollama models", error);
+      respond({ok: false, error: `讀取 Ollama 模型失敗：${error.message}`});
+    });
+    return true;
+  }
   if (message.type === "audio") {
     if (isOffscreen && message.sessionId === state.sessionId
       && state.phase === "capturing" && nativePort) {
@@ -296,9 +311,6 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     } else if (message.type === "retry" && (isPanel || isCapturedTab)) {
       await start(state.retryTabId);
     } else if (message.type === "clearCaptions" && isPanel) {
-      if (state.phase !== "stopped") throw new Error("請等待辨識完全停止後再清除畫面字幕。");
-      if (!state.current) throw new Error("目前沒有可清除的畫面字幕。");
-      state.current = null;
       state.overlayCleared = true;
       await publish();
     } else if (message.type === "saveSettings" && isPanel) {

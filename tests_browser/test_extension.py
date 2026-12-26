@@ -36,11 +36,11 @@ def test_panel_saves_glossary_without_persisting_history(browser):
     expect(panel.locator("#model")).to_have_value("qwen2.5:14b")
     expect(panel.locator("#subtitle-mode")).to_have_value("stable")
     expect(panel.locator("#source-language")).to_have_value("ja")
-    expect(panel.locator("#clear-captions")).to_be_disabled()
-    rejected = panel.evaluate("""() => chrome.runtime.sendMessage({
+    expect(panel.locator("#clear-captions")).to_be_enabled()
+    cleared = panel.evaluate("""() => chrome.runtime.sendMessage({
         target:'background', type:'clearCaptions'
     })""")
-    assert rejected == {"ok": False, "error": "請等待辨識完全停止後再清除畫面字幕。"}
+    assert cleared == {"ok": True}
     panel.locator("#add").click()
     panel.locator(".term input").first.fill("配信")
     panel.locator(".term input").last.fill("直播")
@@ -88,6 +88,65 @@ def test_panel_preserves_custom_model_and_syncs_manual_preset_names(browser):
     expect(panel.locator("#model-choice")).to_have_value("translategemma:12b")
     panel.locator("#model-choice").select_option("qwen2.5:14b")
     expect(panel.locator("#model")).to_have_value("qwen2.5:14b")
+    panel.close()
+
+
+@pytest.mark.parametrize("result", [
+    {"type": "models", "models": ["custom:latest", "translategemma:27b"]},
+    {"type": "models", "models": []},
+    {"type": "error", "message": "Ollama unavailable"},
+])
+def test_panel_reads_models_on_demand_without_overwriting_unsaved_settings(browser, result):
+    panel = browser.new_page()
+    panel.goto(f"chrome-extension://{EXTENSION_ID}/panel.html")
+    expect(panel.locator("#model")).to_have_value("qwen2.5:14b")
+    worker = next(item for item in browser.service_workers if item.url.endswith("background.js"))
+    worker.evaluate("""(result) => {
+        globalThis.modelQueries = 0;
+        chrome.runtime.sendNativeMessage = async (host, command) => {
+            if (command.type !== 'listModels') throw new Error('Unexpected native command');
+            globalThis.modelQueries++;
+            return result;
+        };
+    }""", result)
+    panel.locator("#model").fill("unsaved:latest")
+    status = panel.locator("#status").inner_text()
+    assert worker.evaluate("() => globalThis.modelQueries") == 0
+    panel.locator("#load-models").click()
+    expect(panel.locator("#models-status")).to_contain_text(
+        "讀取失敗" if result["type"] == "error" else
+        ("已讀取 2 個模型" if result["models"] else "尚未安裝任何模型")
+    )
+    expect(panel.locator("#load-models")).to_be_enabled()
+    expect(panel.locator("#model")).to_have_value("unsaved:latest")
+    expect(panel.locator("#status")).to_have_text(status)
+    assert worker.evaluate("() => globalThis.modelQueries") == 1
+    if result["type"] == "error":
+        expect(panel.locator("#error")).to_contain_text("Ollama unavailable")
+        expect(panel.locator('#model-choice option[value="qwen2.5:14b"]')).to_have_count(1)
+    else:
+        assert panel.locator("#model-choice option").count() == len(result["models"]) + 1
+        if result["models"]:
+            panel.locator("#model-choice").select_option("custom:latest")
+            expect(panel.locator("#model")).to_have_value("custom:latest")
+            panel.get_by_role("button", name="儲存並套用設定").click()
+            expect(panel.locator("#saved")).to_have_text("已儲存")
+            stored = panel.evaluate("() => chrome.storage.local.get('settings')")
+            assert stored["settings"]["model"] == "custom:latest"
+    panel.close()
+
+
+@pytest.mark.skipif(os.environ.get("LOCAL_NATIVE_INTEGRATION") != "1", reason="Requires installed native host.")
+def test_panel_reads_real_ollama_models_without_starting_capture(browser):
+    panel = browser.new_page()
+    panel.goto(f"chrome-extension://{EXTENSION_ID}/panel.html")
+    expect(panel.locator("#model")).to_have_value("qwen2.5:14b")
+    panel.locator("#load-models").click()
+    expect(panel.locator("#models-status")).to_contain_text("已讀取", timeout=30000)
+    expect(panel.locator("#model")).to_have_value("qwen2.5:14b")
+    expect(panel.locator("#status")).to_have_text("尚未開始辨識")
+    names = panel.locator("#model-choice option").evaluate_all("(options) => options.map(o => o.value)")
+    assert "translategemma:12b" in names and "translategemma:27b" in names
     panel.close()
 
 
@@ -191,6 +250,52 @@ def test_panel_history_keeps_reading_position_when_new_captions_arrive(panel_eve
     }""")
     panel.wait_for_timeout(100)
     assert panel.locator("#history").evaluate("(el) => el.scrollTop") == 0
+
+
+@pytest.mark.parametrize("phase", ["starting", "capturing", "stopping", "stopped", "error"])
+def test_clear_button_remains_available_for_all_phases_and_without_captions(panel_events, phase):
+    panel = panel_events
+    panel.evaluate("""(phase) => emitPanelEvent({type:'state', state:{
+        phase, message:'測試提示', current:null, dropped:0
+    }})""", phase)
+    expect(panel.locator("#clear-captions")).to_be_enabled()
+    panel.locator("#clear-captions").click()
+    expect(panel.locator("#error")).to_be_hidden()
+    panel.locator("#clear-captions").click()
+    expect(panel.locator("#error")).to_be_hidden()
+
+
+@pytest.mark.parametrize("phase", ["starting", "capturing", "stopping", "stopped", "error"])
+def test_cleared_overlay_hides_status_in_every_phase(browser, phase):
+    page = browser.new_page()
+    page.route("https://www.youtube.com/**", lambda route: route.fulfill(
+        content_type="text/html", body="<div id='movie_player'><video></video></div>",
+    ))
+    page.goto("https://www.youtube.com/watch?v=clear_test")
+    expect(page.locator("#local-live-subtitles")).to_have_count(1)
+    panel = browser.new_page()
+    panel.goto(f"chrome-extension://{EXTENSION_ID}/panel.html")
+    expect(panel.locator("#model")).to_have_value("qwen2.5:14b")
+    tab_id = panel.evaluate("""async () => {
+        const tabs = await chrome.tabs.query({});
+        return tabs.find(tab => tab.url?.includes('watch?v=clear_test')).id;
+    }""")
+    panel.evaluate("""async ({tabId, phase}) => {
+        globalThis.overlayTest = {phase, message:'測試提示', overlayCleared:false,
+            settings:{position:'bottom', opacity:0.7, fontSize:24, showOriginal:true, showTranslation:true},
+            current:null};
+        await chrome.tabs.sendMessage(tabId, {target:'overlay', type:'state', state:overlayTest});
+    }""", {"tabId": tab_id, "phase": phase})
+    assert page.locator("#local-live-subtitles").evaluate("(el) => !el.hidden")
+    panel.evaluate("""async (tabId) => {
+        overlayTest.overlayCleared = true;
+        await chrome.tabs.sendMessage(tabId, {target:'overlay', type:'state', state:overlayTest});
+        overlayTest.message = '後續狀態更新';
+        await chrome.tabs.sendMessage(tabId, {target:'overlay', type:'state', state:overlayTest});
+    }""", tab_id)
+    assert page.locator("#local-live-subtitles").evaluate("(el) => el.hidden")
+    page.close()
+    panel.close()
 
 
 def test_overlay_follows_youtube_player_dom_replacement(browser):
@@ -320,11 +425,12 @@ def test_real_single_tab_audio_to_bilingual_history(browser, tmp_path, mode, lan
             if (event.type === 'caption') globalThis.historyEvents.push(event.caption);
         });
     }""")
-    expect(panel.locator("#clear-captions")).to_be_disabled()
-    rejected = panel.evaluate("""() => chrome.runtime.sendMessage({
+    expect(panel.locator("#clear-captions")).to_be_enabled()
+    cleared = panel.evaluate("""() => chrome.runtime.sendMessage({
         target:'background', type:'clearCaptions'
     })""")
-    assert rejected["ok"] is False
+    assert cleared["ok"] is True
+    page.wait_for_function("document.getElementById('local-live-subtitles').hidden")
     worker = next(item for item in browser.service_workers if item.url.endswith("background.js"))
     worker.evaluate("""() => {
         globalThis.testAudio = {chunks:0, peak:0};
@@ -389,7 +495,7 @@ def test_real_single_tab_audio_to_bilingual_history(browser, tmp_path, mode, lan
     captions = panel.locator("#history").inner_text()
     assert page.locator("#local-live-subtitles").evaluate("(element) => !element.hidden")
     panel.locator("#clear-captions").click()
-    expect(panel.locator("#clear-captions")).to_be_disabled()
+    expect(panel.locator("#clear-captions")).to_be_enabled()
     page.wait_for_function("document.getElementById('local-live-subtitles').hidden")
     assert panel.locator("#history").inner_text() == captions
     stored_before_mode_change = panel.evaluate("() => chrome.storage.local.get('settings')")
@@ -407,7 +513,7 @@ def test_real_single_tab_audio_to_bilingual_history(browser, tmp_path, mode, lan
     )
     page.wait_for_function("!document.getElementById('local-live-subtitles').hidden")
     expect(panel.locator("#active-mode")).to_contain_text("穩定模式" if mode == "preview" else "暫時雙語模式")
-    expect(panel.locator("#clear-captions")).to_be_disabled()
+    expect(panel.locator("#clear-captions")).to_be_enabled()
     panel.locator("#stop").click()
     expect(panel.locator("#retry")).to_be_enabled(timeout=30000)
     stored = panel.evaluate("() => chrome.storage.local.get(null)")

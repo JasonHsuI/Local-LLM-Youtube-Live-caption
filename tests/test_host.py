@@ -35,6 +35,38 @@ class FakeTranslator:
         pass
 
 
+@pytest.mark.parametrize("fails", [False, True])
+def test_model_listing_never_loads_asr_or_changes_active_session(monkeypatch, fails):
+    closed = []
+
+    class ModelList(FakeTranslator):
+        def list_models(self):
+            if fails:
+                raise RuntimeError("Ollama unavailable")
+            return ["custom:latest"]
+
+        def close(self):
+            closed.append(True)
+
+    monkeypatch.setattr("companion.host.Translator", ModelList)
+    writer = Events()
+    host = Host(writer)
+    session = Session("active", [], accepting=True)
+    host.session = session
+    try:
+        host.handle({"type": "listModels"})
+        assert host.recognizer is None
+        assert host.session is session and session.accepting
+        assert closed == [True]
+        if fails:
+            assert writer.messages[0]["type"] == "error"
+            assert writer.messages[0]["message"] == "Ollama unavailable"
+        else:
+            assert writer.messages == [{"type": "models", "models": ["custom:latest"]}]
+    finally:
+        host.close()
+
+
 def test_original_emitted_before_translation_and_stop_flushes_tail():
     writer = Events()
     host = Host(writer)

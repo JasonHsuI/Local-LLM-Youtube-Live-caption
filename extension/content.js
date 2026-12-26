@@ -50,7 +50,7 @@
   function render(state) {
     currentState = state;
     const {settings, current, phase} = state;
-    host.hidden = phase === "idle" || (phase === "stopped" && state.overlayCleared);
+    host.hidden = phase === "idle" || state.overlayCleared;
     box.style.top = settings.position === "top" ? "8%" : settings.position === "middle" ? "40%" : "";
     box.style.bottom = settings.position === "bottom" ? "12%" : "";
     for (const line of [original, translation, status]) {

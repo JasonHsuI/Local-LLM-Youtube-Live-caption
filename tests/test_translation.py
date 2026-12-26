@@ -6,6 +6,31 @@ import pytest
 from companion.translation import Translator, build_messages, build_translategemma_messages, validate_glossary
 
 
+@pytest.mark.parametrize("data,expected", [
+    ({"models": [{"name": "custom:latest"}, {"name": "qwen2.5:14b"}, {"name": "custom:latest"}]},
+     ["custom:latest", "qwen2.5:14b"]),
+    ({"models": []}, []),
+    ({}, None), ({"models": [{"name": ""}]}, None), ({"models": ["invalid"]}, None),
+])
+def test_installed_model_list_is_validated_and_deduplicated(data, expected):
+    def handler(request):
+        assert request.url.path == "/api/tags"
+        assert request.url.host == "127.0.0.1"
+        return httpx.Response(200, json=data)
+
+    translator = Translator()
+    translator.client.close()
+    translator.client = httpx.Client(base_url="http://127.0.0.1:11434", transport=httpx.MockTransport(handler))
+    try:
+        if expected is None:
+            with pytest.raises(ValueError, match="model list"):
+                translator.list_models()
+        else:
+            assert translator.list_models() == expected
+    finally:
+        translator.close()
+
+
 def test_glossary_is_validated_and_preservation_is_explicit():
     glossary = validate_glossary([
         {"source": "配信", "target": "直播", "mode": "translate"},

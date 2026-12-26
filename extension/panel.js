@@ -14,6 +14,7 @@ function error(message) {
 async function request(type, data = {}) {
   const response = await chrome.runtime.sendMessage({target: "background", type, ...data});
   if (!response?.ok) throw new Error(response?.error || "插件沒有回應。");
+  return response;
 }
 function run(task) {
   error("");
@@ -116,7 +117,6 @@ port.onMessage.addListener((message) => {
       ? `本次使用：${state.activeMode === "preview" ? "暫時雙語模式" : "穩定模式"} · ${LANGUAGE_LABELS[state.activeLanguage]} → 繁中` : "";
     $("stop").disabled = !["starting", "capturing"].includes(state.phase);
     $("retry").disabled = ["starting", "capturing", "stopping"].includes(state.phase) || !state.retryTabId;
-    $("clear-captions").disabled = state.phase !== "stopped" || !state.current;
     if (!initialized) { fill(state.settings); initialized = true; }
     if (state.history) {
       rows.clear();
@@ -141,9 +141,27 @@ port.onDisconnect.addListener(() => {
   error(`插件控制連線已中斷：${chrome.runtime.lastError?.message || "請重新開啟控制視窗"}`);
   $("stop").disabled = true;
   $("retry").disabled = true;
-  $("clear-captions").disabled = true;
 });
 $("add").addEventListener("click", () => addTerm());
+$("load-models").addEventListener("click", () => run(async () => {
+  $("load-models").disabled = true;
+  $("models-status").textContent = "正在讀取本機 Ollama…";
+  try {
+    const {models} = await request("listModels");
+    const options = models.map((name) => new Option(name, name));
+    options.push(new Option("其他模型（手動輸入）", ""));
+    $("model-choice").replaceChildren(...options);
+    modelChoice();
+    $("models-status").textContent = models.length
+      ? `已讀取 ${models.length} 個模型；目前模型名稱保持不變，請選擇後儲存。`
+      : "Ollama 尚未安裝任何模型；請先下載模型，再按此按鈕重新讀取。";
+  } catch (cause) {
+    $("models-status").textContent = "讀取失敗，原有清單與模型名稱保持不變。請確認 Ollama 與 companion 已安裝並可連線。";
+    throw cause;
+  } finally {
+    $("load-models").disabled = false;
+  }
+}));
 $("model-choice").addEventListener("change", () => {
   if ($("model-choice").value) $("model").value = $("model-choice").value;
   else $("model").focus();

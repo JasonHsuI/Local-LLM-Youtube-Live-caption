@@ -257,6 +257,15 @@ class Host:
                 self.session.glossary = validate_glossary(message.get("glossary"))
         elif command == "ping":
             self.writer.send({"type": "pong"})
+        elif command == "listModels":
+            translator = Translator()
+            try:
+                self.writer.send({"type": "models", "models": translator.list_models()})
+            except Exception as exc:
+                logger.exception("Cannot read local Ollama models")
+                self.writer.send({"type": "error", "phase": "models", "message": str(exc)})
+            finally:
+                translator.close()
         else:
             raise ValueError(f"Unknown command: {command}")
 

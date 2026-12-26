@@ -128,10 +128,19 @@ class Translator:
             for index, part in enumerate(re.split(pattern, translation))
         )
 
-    def check(self) -> None:
+    def list_models(self) -> list[str]:
         response = self.client.get("/api/tags", timeout=5)
         response.raise_for_status()
-        models = {entry["name"] for entry in response.json()["models"]}
+        entries = response.json().get("models")
+        if not isinstance(entries, list) or any(
+            not isinstance(entry, dict) or not isinstance(entry.get("name"), str)
+            or not entry["name"].strip() for entry in entries
+        ):
+            raise ValueError("Ollama returned an invalid installed model list.")
+        return sorted({entry["name"] for entry in entries})
+
+    def check(self) -> None:
+        models = self.list_models()
         if self.model not in models and f"{self.model}:latest" not in models:
             raise ValueError(
                 f"Ollama model '{self.model}' is not installed. Run: ollama pull {self.model}"
